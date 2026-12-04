@@ -171,6 +171,8 @@ const STEPS = [
   { id:"telefone", type:"tel", title:"Seu telefone/WhatsApp com DDD", placeholder:"(11) 91234-5678",
     hint:"É por aqui que vou falar com você, se você autorizar no final.",
     validate:v => v.replace(/\D/g,"").length >= 10 || "Informe um número com DDD." },
+  { id:"email", type:"email", title:"Qual o seu melhor e-mail?", placeholder:"seunome@email.com",
+    validate:v => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v) || "Informe um e-mail válido." },
   { id:"profissao", type:"text", title:"Qual a sua profissão?", placeholder:"Digite sua profissão" },
   { id:"renda", type:"choice", title:"Quanto é sua renda líquida mensal?",
     options:["Menos de R$ 5 mil","de R$ 5 mil a R$ 10 mil","de R$ 10 mil a R$ 20 mil","de R$ 20 mil a R$ 35 mil","R$ 35 mil a R$ 60 mil","Acima de R$ 60 mil"] },
@@ -266,6 +268,7 @@ function render(dir){
     } else {
       const t = s.type === "number" ? 'type="number" inputmode="numeric" min="14" max="110"'
               : s.type === "tel" ? 'type="tel" inputmode="tel" autocomplete="tel"'
+              : s.type === "email" ? 'type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false"'
               : `type="text" ${s.id==="nome"?'autocomplete="name"':''}`;
       body = `<div class="field"><input class="input" id="inp" ${t} placeholder="${esc(s.placeholder||"")}" value="${esc(answers[s.id]||"")}"></div>`;
     }
@@ -335,7 +338,7 @@ function next(){
     const v = (document.getElementById("inp").value || "").trim();
     if (!v && !s.optional) return showError("Esta pergunta é obrigatória.");
     if (v && s.validate){ const r = s.validate(v); if (r !== true) return showError(r); }
-    answers[s.id] = v;
+    answers[s.id] = s.type === "email" ? v.toLowerCase() : v;
   } else if (!answers[s.id]) {
     return showError("Escolha uma opção para continuar.");
   }
