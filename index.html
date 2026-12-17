@@ -131,6 +131,19 @@
     main{align-items:flex-start;padding-top:92px}
     .opt{font-size:15px;padding:13px 14px}
     .kbd{display:none}
+    /* Tela inicial no celular: texto mais compacto e botão Começar sempre visível */
+    main{padding-top:84px}
+    .banner{margin-bottom:18px;border-radius:12px}
+    .intro h1{font-size:26px;margin-bottom:12px}
+    .intro p{font-size:15px;line-height:1.55;margin-bottom:10px}
+    .intro ul{gap:7px;margin:4px 0 12px}
+    .intro li{font-size:14.5px;line-height:1.45}
+    .intro li::before{margin-top:7px}
+    .intro .actions{position:sticky;bottom:0;z-index:5;margin:14px -16px 0;
+      padding:22px 16px calc(16px + env(safe-area-inset-bottom));
+      background:linear-gradient(180deg,rgba(15,29,54,0),rgba(15,29,54,.94) 40%)}
+    .intro .btn{width:100%;justify-content:center;padding:16px 24px}
+    body.on-intro .nav{display:none}
   }
   @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -234,6 +247,7 @@ function render(dir){
   stage.innerHTML = "";
   const el = document.createElement("section");
   el.className = "step" + (dir < 0 ? " back" : "");
+  document.body.classList.toggle("on-intro", pos === -1);
 
   if (pos === -1){
     el.classList.add("intro");
