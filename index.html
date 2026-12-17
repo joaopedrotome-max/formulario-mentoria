@@ -176,6 +176,8 @@ const STEPS = [
     validate:v => v.replace(/\D/g,"").length >= 10 || "Informe um número com DDD." },
   { id:"email", type:"email", title:"Qual o seu melhor e-mail?", placeholder:"seunome@email.com",
     validate:v => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v) || "Informe um e-mail válido." },
+  { id:"instagram", type:"insta", title:"Qual o seu @ do Instagram?", placeholder:"@seuperfil",
+    validate:v => !!normInsta(v) || "Informe um @ válido (ex.: @seuperfil) ou escreva \"não tenho\"." },
   { id:"profissao", type:"text", title:"Qual a sua profissão?", placeholder:"Digite sua profissão" },
   { id:"renda", type:"choice", title:"Quanto é sua renda líquida mensal?",
     options:["Menos de R$ 5 mil","de R$ 5 mil a R$ 10 mil","de R$ 10 mil a R$ 20 mil","de R$ 20 mil a R$ 35 mil","R$ 35 mil a R$ 60 mil","Acima de R$ 60 mil"] },
@@ -271,6 +273,7 @@ function render(dir){
     } else {
       const t = s.type === "number" ? 'type="number" inputmode="numeric" min="14" max="110"'
               : s.type === "tel" ? 'type="tel" inputmode="tel" autocomplete="tel"'
+              : s.type === "insta" ? 'type="text" autocomplete="off" autocapitalize="off" spellcheck="false"'
               : s.type === "email" ? 'type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false"'
               : `type="text" ${s.id==="nome"?'autocomplete="name"':''}`;
       body = `<div class="field"><input class="input" id="inp" ${t} placeholder="${esc(s.placeholder||"")}" value="${esc(answers[s.id]||"")}"></div>`;
@@ -304,6 +307,14 @@ function render(dir){
   el.querySelectorAll(".opt").forEach(b => b.addEventListener("click", () => choose(b)));
   const go = el.querySelector("[data-go]");
   if (go) go.addEventListener("click", next);
+}
+
+// Aceita "@perfil", "perfil" ou o link do perfil; devolve "@perfil" (ou "Não tem").
+function normInsta(v){
+  const t = String(v || "").trim();
+  if (/^n[aã]o\s*tenho\.?$/i.test(t)) return "Não tem";
+  const u = t.replace(/^https?:\/\/(www\.)?instagram\.com\//i, "").replace(/[/?#].*$/, "").replace(/^@+/, "").toLowerCase();
+  return /^[a-z0-9._]{1,30}$/.test(u) ? "@" + u : "";
 }
 
 function maskPhone(e){
@@ -341,7 +352,7 @@ function next(){
     const v = (document.getElementById("inp").value || "").trim();
     if (!v && !s.optional) return showError("Esta pergunta é obrigatória.");
     if (v && s.validate){ const r = s.validate(v); if (r !== true) return showError(r); }
-    answers[s.id] = s.type === "email" ? v.toLowerCase() : v;
+    answers[s.id] = s.type === "email" ? v.toLowerCase() : s.type === "insta" ? normInsta(v) : v;
   } else if (!answers[s.id]) {
     return showError("Escolha uma opção para continuar.");
   }
