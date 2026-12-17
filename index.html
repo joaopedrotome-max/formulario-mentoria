@@ -105,6 +105,9 @@
   .kbd b{color:var(--text);font-weight:600}
   .error{color:var(--danger);font-size:14px;margin-top:14px;min-height:20px;display:flex;align-items:center;gap:8px}
   .error:empty{visibility:hidden}
+  .error.warn{color:var(--gold2);flex-wrap:wrap}
+  .error .keep{color:var(--muted);font-size:13px}
+  .fix{background:none;border:1px solid var(--gold);color:var(--gold2);border-radius:999px;padding:5px 14px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap}
 
   .spinner{width:18px;height:18px;border:2.5px solid rgba(26,20,5,.25);border-top-color:#1A1405;border-radius:50%;animation:spin .7s linear infinite}
   @keyframes spin{to{transform:rotate(360deg)}}
@@ -173,9 +176,11 @@ const STEPS = [
     showIf:a => a.reside === "Fora do Brasil" },
   { id:"telefone", type:"tel", title:"Seu telefone/WhatsApp com DDD", placeholder:"(11) 91234-5678",
     hint:"É por aqui que vou falar com você, se você autorizar no final.",
-    validate:v => v.replace(/\D/g,"").length >= 10 || "Informe um número com DDD." },
+    validate:v => v.replace(/\D/g,"").length >= 10 || "Informe um número com DDD.",
+    check:checkPhone },
   { id:"email", type:"email", title:"Qual o seu melhor e-mail?", placeholder:"seunome@email.com",
-    validate:v => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v) || "Informe um e-mail válido." },
+    validate:v => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v) || "Informe um e-mail válido.",
+    check:checkEmail },
   { id:"instagram", type:"insta", title:"Qual o seu @ do Instagram?", placeholder:"@seuperfil",
     validate:v => !!normInsta(v) || "Informe um @ válido (ex.: @seuperfil) ou escreva \"não tenho\"." },
   { id:"profissao", type:"text", title:"Qual a sua profissão?", placeholder:"Digite sua profissão" },
@@ -320,11 +325,55 @@ function normInsta(v){
 function maskPhone(e){
   const v = e.target.value;
   if (v.trim().startsWith("+")) return; // número internacional: deixa livre
-  const d = v.replace(/\D/g,"").slice(0,11);
+  let d = v.replace(/\D/g,"").replace(/^0+/, "");
+  if (d.length > 11 && d.startsWith("55")) d = d.slice(2); // tirou o +55 do começo
+  d = d.slice(0,11);
   let out = d;
   if (d.length > 2) out = `(${d.slice(0,2)}) ${d.slice(2)}`;
   if (d.length > 7) out = `(${d.slice(0,2)}) ${d.slice(2, d.length-4)}-${d.slice(-4)}`;
   e.target.value = out;
+}
+
+const DDDS = "11 12 13 14 15 16 17 18 19 21 22 24 27 28 31 32 33 34 35 37 38 41 42 43 44 45 46 47 48 49 51 53 54 55 61 62 63 64 65 66 67 68 69 71 73 74 75 77 79 81 82 83 84 85 86 87 88 89 91 92 93 94 95 96 97 98 99".split(" ");
+const DOMINIOS = ["gmail.com","hotmail.com","outlook.com","yahoo.com","yahoo.com.br","icloud.com","live.com","uol.com.br","bol.com.br","terra.com.br","hotmail.com.br","outlook.com.br","msn.com","me.com","globo.com","ig.com.br"];
+
+function fmtPhone(d){
+  return d.length === 11 ? `(${d.slice(0,2)}) ${d.slice(2,7)}-${d.slice(7)}` : `(${d.slice(0,2)}) ${d.slice(2,6)}-${d.slice(6)}`;
+}
+
+// Erros comuns de WhatsApp: DDD inexistente, faltou o 9 do celular, número repetido.
+function checkPhone(v){
+  if (v.trim().startsWith("+")) return null;
+  const d = v.replace(/\D/g,"");
+  if (!DDDS.includes(d.slice(0,2))) return { msg:`O DDD ${d.slice(0,2)} não existe. Confira o número.` };
+  if (/^(\d)\1+$/.test(d.slice(2))) return { msg:"Esse número parece incompleto. Confira, por favor." };
+  if (d.length === 10 && /[6-9]/.test(d[2])){
+    const fix = fmtPhone(d.slice(0,2) + "9" + d.slice(2));
+    return { msg:`Faltou o 9 do celular? ${fix}`, fix };
+  }
+  if (d.length === 11 && d[2] !== "9") return { msg:"Celular costuma ter 9 logo depois do DDD. Confira o número." };
+  return null;
+}
+
+function lev(a, b){
+  const m = [...Array(b.length + 1).keys()];
+  for (let i = 1; i <= a.length; i++){
+    let p = m[0]; m[0] = i;
+    for (let j = 1; j <= b.length; j++){ const t = m[j]; m[j] = Math.min(m[j] + 1, m[j-1] + 1, p + (a[i-1] === b[j-1] ? 0 : 1)); p = t; }
+  }
+  return m[b.length];
+}
+
+// Erros comuns de e-mail: gamil.com, hotmal.com, gmail.con, gmail.com.br...
+function checkEmail(v){
+  const [user, dom] = v.toLowerCase().split("@");
+  if (!dom || DOMINIOS.includes(dom)) return null;
+  let best = null, bd = 9;
+  if (dom === "gmail.com.br"){ best = "gmail.com"; bd = 0; }
+  else DOMINIOS.forEach(x => { const d = lev(dom, x); if (d < bd){ bd = d; best = x; } });
+  if (bd > (dom.length > 8 ? 2 : 1)) return null;
+  const fix = user + "@" + best;
+  return { msg:`Você quis dizer ${fix}?`, fix };
 }
 
 function choose(btn){
@@ -339,7 +388,23 @@ function choose(btn){
 
 function showError(msg){
   const e = document.getElementById("err");
-  if (e) e.textContent = msg;
+  if (e){ e.className = "error"; e.textContent = msg; }
+}
+
+// Avisa de um possível erro de digitação; tocar em OK de novo mantém o que foi digitado.
+let warned = "";
+function showSuggest(c){
+  const e = document.getElementById("err");
+  if (!e) return;
+  e.className = "error warn";
+  e.textContent = c.msg + (c.fix ? "" : " Se estiver certo, toque em OK.");
+  if (!c.fix) return;
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "fix"; b.textContent = "Corrigir";
+  b.addEventListener("click", () => { document.getElementById("inp").value = c.fix; next(); });
+  const k = document.createElement("span");
+  k.className = "keep"; k.textContent = "ou toque em OK para manter";
+  e.append(b, k);
 }
 
 function next(){
@@ -352,6 +417,7 @@ function next(){
     const v = (document.getElementById("inp").value || "").trim();
     if (!v && !s.optional) return showError("Esta pergunta é obrigatória.");
     if (v && s.validate){ const r = s.validate(v); if (r !== true) return showError(r); }
+    if (v && s.check && warned !== s.id + "|" + v){ const c = s.check(v); if (c){ warned = s.id + "|" + v; return showSuggest(c); } }
     answers[s.id] = s.type === "email" ? v.toLowerCase() : s.type === "insta" ? normInsta(v) : v;
   } else if (!answers[s.id]) {
     return showError("Escolha uma opção para continuar.");
